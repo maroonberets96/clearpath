@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClearPath — Payment Plan Calculator</title>
+<style>
+  :root {
+    --accent: #C9621F;
+    --accent-soft: #FBEFE6;
+    --ink: #231F20;
+    --muted: #8C8C8C;
+    --faint: #B4B4B4;
+    --line: #E4E1DE;
+    --bg: #F4F2F0;
+    --panel: #FFFFFF;
+    --danger: #B42318;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    color: var(--ink); background: var(--bg);
+    display: grid; grid-template-columns: 420px 1fr; height: 100vh; overflow: hidden;
+  }
+
+  /* ---------- Form panel ---------- */
+  .panel { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .panel-head { padding: 22px 24px 14px; border-bottom: 1px solid var(--line); }
+  .panel-head img { height: 30px; display: block; }
+  .panel-head h1 { font-size: 20px; margin: 14px 0 2px; letter-spacing: -0.01em; }
+  .panel-head p { margin: 0; color: var(--muted); font-size: 13px; }
+  .panel-body { padding: 8px 24px 24px; overflow-y: auto; flex: 1; }
+  .panel-foot { padding: 14px 24px; border-top: 1px solid var(--line); display: flex; gap: 10px; }
+
+  h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 22px 0 10px; }
+  label { display: block; font-size: 12px; font-weight: 600; color: #555; margin: 10px 0 5px; }
+  input, select, textarea {
+    width: 100%; font: inherit; font-size: 14px; color: var(--ink);
+    border: 1px solid #D6D2CE; border-radius: 9px; padding: 9px 11px; background: #fff;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  textarea { resize: vertical; min-height: 56px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(201,98,31,.15); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .money { position: relative; }
+  .money span { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; }
+  .money input { padding-left: 24px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 5px; }
+
+  .seg { display: flex; background: #EFECE9; border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; border: 0; background: transparent; font: inherit; font-size: 13px; padding: 7px 6px; border-radius: 8px; cursor: pointer; color: #555; }
+  .seg button.on { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chips button { border: 1px solid #D6D2CE; background: #fff; border-radius: 999px; padding: 4px 11px; font: inherit; font-size: 12px; cursor: pointer; color: #555; }
+  .chips button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+  .result { margin-top: 18px; border-radius: 14px; background: linear-gradient(135deg, #C9621F, #E07F3C); color: #fff; padding: 16px 18px; }
+  .result .big { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+  .result .big small { font-size: 15px; font-weight: 500; opacity: .9; }
+  .result .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin-top: 12px; font-size: 12.5px; }
+  .result .grid b { display: block; font-size: 14px; }
+  .result.error { background: #FDECEA; color: var(--danger); font-size: 13px; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--ink); margin-top: 12px; }
+  .check input { width: auto; }
+
+  .btn { border: 0; border-radius: 999px; padding: 11px 18px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn.primary { background: var(--accent); color: #fff; flex: 1; }
+  .btn.primary:hover { background: #B4561A; }
+  .btn.primary:disabled { background: #D9B8A2; cursor: not-allowed; }
+  .btn.ghost { background: #EFECE9; color: var(--ink); }
+  .btn.ghost:hover { background: #E4E0DC; }
+
+  /* ---------- Preview ---------- */
+  .preview { overflow: auto; padding: 28px; min-width: 0; }
+  .preview-label { font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 14px; }
+  .pages { display: flex; flex-direction: column; align-items: center; gap: 24px; }
+
+  /* ---------- A4 document ---------- */
+  .sheet {
+    width: 210mm; height: 297mm; padding: 14mm 15mm 12mm; background: #fff; position: relative;
+    box-shadow: 0 2px 12px rgba(0,0,0,.10); font-family: Arial, Helvetica, sans-serif; color: var(--ink);
+    font-size: 10pt; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .d-head { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 5mm; border-bottom: 0.6mm solid var(--accent); }
+  .d-head img { height: 11mm; display: block; }
+  .d-addr { font-size: 7.5pt; color: var(--muted); margin-top: 2mm; }
+  .d-title { text-align: right; }
+  .d-title .k { color: var(--accent); font-weight: 700; font-size: 8.5pt; letter-spacing: .03em; }
+  .d-title .t { font-size: 20pt; font-weight: 700; line-height: 1.1; }
+  .d-title .s { font-size: 8pt; color: var(--muted); }
+  .d-sec { color: var(--accent); font-weight: 700; font-size: 9.5pt; margin: 6mm 0 0; padding-bottom: 1.2mm; border-bottom: 0.3mm solid var(--accent); }
+  .d-fields { display: grid; gap: 0 6mm; }
+  .d-f { padding: 2.6mm 1mm 2mm; border-bottom: 0.2mm solid #DDD; min-height: 12mm; }
+  .d-f .l { font-size: 6.8pt; font-weight: 700; color: var(--muted); letter-spacing: .03em; text-transform: uppercase; }
+  .d-f .v { font-size: 10pt; margin-top: 1mm; white-space: pre-line; min-height: 4mm; }
+  .d-line { padding: 2.4mm 1mm; border-bottom: 0.2mm solid #DDD; display: flex; justify-content: space-between; align-items: baseline; }
+  .d-line.total { font-weight: 700; font-size: 10.5pt; }
+  .d-line.total .amt { color: var(--accent); }
+  .d-line .amt { font-variant-numeric: tabular-nums; }
+  .d-line .hdr { font-size: 6.8pt; font-weight: 700; color: var(--muted); letter-spacing: .03em; }
+  .d-note { font-size: 7.3pt; font-style: italic; color: var(--muted); margin-top: 2mm; }
+  .d-terms { margin: 2mm 0 0; padding-left: 0; list-style: none; counter-reset: t; font-size: 8.6pt; }
+  .d-terms li { counter-increment: t; position: relative; padding-left: 5mm; margin: 1mm 0; }
+  .d-terms li::before { content: counter(t) "."; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
+  .d-sig { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6mm; }
+  .d-sig .d-f { min-height: 18mm; }
+  .d-foot { margin-top: auto; display: flex; justify-content: space-between; font-size: 6.8pt; color: var(--muted); padding-top: 3mm; }
+  .hl { font-weight: 700; }
+  .blank { display: inline-block; min-width: 28mm; border-bottom: 0.2mm solid #999; }
+
+  .d-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin-top: 4mm; }
+  .d-summary div { background: #FBF5F0; border-radius: 2mm; padding: 2.5mm 3mm; }
+  .d-summary .l { font-size: 6.5pt; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .d-summary .v { font-size: 11pt; font-weight: 700; margin-top: .8mm; }
+  table.sched { width: 100%; border-collapse: collapse; margin-top: 4mm; font-size: 8.8pt; font-variant-numeric: tabular-nums; }
+  table.sched th { text-align: right; font-size: 6.8pt; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; padding: 1.6mm 2mm; border-bottom: 0.3mm solid var(--accent); }
+  table.sched td { text-align: right; padding: 1.35mm 2mm; border-bottom: 0.2mm solid #E8E8E8; }
+  table.sched th:nth-child(-n+2), table.sched td:nth-child(-n+2) { text-align: left; }
+  table.sched td:last-child { font-weight: 700; }
+  table.sched tr.final td { color: var(--accent); }
+  table.sched td.tick { width: 14mm; text-align: center; }
+  table.sched th.tick { text-align: center; }
+  .tickbox { display: inline-block; width: 3.2mm; height: 3.2mm; border: 0.25mm solid #AAA; border-radius: .5mm; }
+
+  /* ---------- Tenant search ---------- */
+  .find-wrap { position: relative; }
+  .find-wrap input { padding-left: 32px; }
+  .find-wrap svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; stroke: var(--muted); fill: none; stroke-width: 2; }
+  input:disabled { background: #F7F6F5; cursor: not-allowed; }
+  .find-list { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.14); padding: 4px; max-height: 360px; overflow-y: auto; }
+  .find-list button { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 10px; text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 8px; font: inherit; font-size: 13px; cursor: pointer; color: var(--ink); }
+  .find-list button.on { background: var(--accent-soft); }
+  .find-list em { font-style: normal; color: var(--muted); font-size: 12px; margin-left: 4px; }
+  .find-list small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+  .find-list .bal { font-size: 12px; font-weight: 600; white-space: nowrap; color: #2E7D32; }
+  .find-list .bal.arr { color: var(--danger); }
+  .find-list .none { padding: 10px; color: var(--muted); font-size: 13px; }
+  .list-status { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+  .list-status a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .list-status a:hover { text-decoration: underline; }
+  .hint.from-list { color: var(--accent); }
+
+  @page { size: A4; margin: 0; }
+  @media print {
+    html, body { height: auto; overflow: visible; background: #fff; display: block; }
+    .panel, .preview-label { display: none !important; }
+    .preview { padding: 0; overflow: visible; }
+    .pages { gap: 0; display: block; zoom: 1 !important; }
+    .sheet { box-shadow: none; page-break-after: always; break-after: page; }
+    .sheet:last-child { page-break-after: auto; break-after: auto; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  @media (max-width: 900px) {
+    body { grid-template-columns: 1fr; height: auto; overflow: auto; }
+    .panel { border-right: 0; }
+  }
+</style>
+</head>
+<body>
+
+<aside class="panel">
+  <div class="panel-head">
+    <img src="data:image/png;base64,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" alt="Oakridge Housing">
+    <h1>ClearPath</h1>
+    <p>Work out a rent arrears plan and print the agreement.</p>
+  </div>
+
+  <div class="panel-body">
+    <h2>Tenant</h2>
+    <label for="find">Find tenant</label>
+    <div class="find-wrap">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="find" placeholder="Search by name, tenant key or address" autocomplete="off">
+      <div class="find-list" id="findList" hidden></div>
+    </div>
+    <div class="list-status" id="listStatus"></div>
+    <div class="row">
+      <div><label for="key">Tenant key</label><input id="key" placeholder="ABCD001"></div>
+      <div><label for="date">Agreement date</label><input id="date" type="date"></div>
+    </div>
+    <label for="names">Tenant name(s)</label>
+    <input id="names" placeholder="Full name(s)">
+    <label for="address">Property address</label>
+    <textarea id="address" placeholder="Address"></textarea>
+
+    <h2>Arrears</h2>
+    <div class="row">
+      <div><label for="arrears">Arrears balance</label><div class="money"><span>£</span><input id="arrears" type="number" min="0" step="0.01" placeholder="0.00"></div></div>
+      <div><label for="asAt">As at</label><input id="asAt" type="date"></div>
+    </div>
+    <div class="hint from-list" id="arrearsHint"></div>
+
+    <label>Pays every</label>
+    <div class="seg" id="freq">
+      <button data-v="weekly" class="on">Week</button>
+      <button data-v="fortnightly">Fortnight</button>
+      <button data-v="monthly">Month</button>
+    </div>
+
+    <label for="rent">Net rent per <span class="freqWord">week</span></label>
+    <div class="money"><span>£</span><input id="rent" type="number" min="0" step="0.01" placeholder="0.00"></div>
+    <div class="hint">After any Housing Benefit / Universal Credit housing costs.</div>
+
+    <h2>Plan</h2>
+    <div class="seg" id="mode">
+      <button data-v="months" class="on">Clear within…</button>
+      <button data-v="amount">Fixed amount</button>
+    </div>
+
+    <div id="monthsBox">
+      <label for="months">Clear arrears within (months)</label>
+      <input id="months" type="number" min="1" max="120" step="1" value="12">
+      <div class="chips" id="monthChips">
+        <button data-m="3">3</button><button data-m="6">6</button><button data-m="12" class="on">12</button>
+        <button data-m="18">18</button><button data-m="24">24</button><button data-m="36">36</button>
+      </div>
+      <label for="rounding">Round each payment up to</label>
+      <select id="rounding">
+        <option value="1">Nearest penny</option>
+        <option value="100" selected>Nearest £1</option>
+        <option value="500">Nearest £5</option>
+        <option value="1000">Nearest £10</option>
+      </select>
+    </div>
+    <div id="amountBox" hidden>
+      <label for="amount">Towards arrears per <span class="freqWord">week</span></label>
+      <div class="money"><span>£</span><input id="amount" type="number" min="0" step="0.01" placeholder="0.00"></div>
+    </div>
+
+    <div class="row">
+      <div><label for="first">First payment</label><input id="first" type="date"></div>
+      <div><label for="review">Review date</label><input id="review" type="date"></div>
+    </div>
+    <div class="hint">Review date defaults to 3 months after the first payment.</div>
+
+    <div id="result" class="result error">Enter the arrears balance to see the plan.</div>
+
+    <h2>Officers</h2>
+    <label for="officer">Interviewing officer</label>
+    <input id="officer" placeholder="Name (leave blank to handwrite)">
+    <div class="row">
+      <div><label for="witness">Witnessed by</label><input id="witness" placeholder="Name"></div>
+      <div><label for="designation">Designation</label><input id="designation" placeholder="Job title"></div>
+    </div>
+    <label class="check"><input type="checkbox" id="withSchedule" checked> Include payment schedule</label>
+  </div>
+
+  <div class="panel-foot">
+    <button class="btn ghost" id="reset">Clear</button>
+    <button class="btn primary" id="pdf" disabled>Generate PDF</button>
+  </div>
+</aside>
+
+<input type="file" id="listFile" accept=".xlsx" hidden>
+
+<main class="preview">
+  <div class="preview-label">Preview · A4 · in the print dialog choose <b>Save as PDF</b> (or print straight away)</div>
+  <div class="pages" id="pages"></div>
+</main>
+
+<script>
+const LOGO = document.querySelector('.panel-head img').src;
+const $ = id => document.getElementById(id);
+const FREQ = {
+  weekly:      { word: 'week',      per: 'weekly',      perYear: 52 },
+  fortnightly: { word: 'fortnight', per: 'fortnightly', perYear: 26 },
+  monthly:     { word: 'month',     per: 'monthly',     perYear: 12 },
+};
+const state = { freq: 'weekly', mode: 'months', reviewEdited: false };
+
+// ---------- helpers ----------
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parse = s => { if (!s) return null; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const uk = d => d ? `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}` : '';
+const longDate = d => d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+const addDays = (d, n) => { const r = new Date(d); r.setDate(r.getDate() + n); return r; };
+function addMonths(d, n) {
+  const r = new Date(d.getFullYear(), d.getMonth() + n, 1);
+  const last = new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate();
+  r.setDate(Math.min(d.getDate(), last));
+  return r;
+}
+const dueDate = (first, freq, i) =>
+  freq === 'monthly' ? addMonths(first, i) : addDays(first, i * (freq === 'weekly' ? 7 : 14));
+const toPence = v => Math.round((parseFloat(v) || 0) * 100);
+const gbp = p => '£' + (p / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- calculation ----------
+function calculate() {
+  const arrears = toPence($('arrears').value);
+  const rent = toPence($('rent').value);
+  const first = parse($('first').value);
+  const freq = state.freq;
+  if (arrears <= 0) return { error: 'Enter the arrears balance to see the plan.' };
+  if (!first) return { error: 'Choose the first payment date.' };
+
+  let instalment;
+  if (state.mode === 'months') {
+    const months = parseInt($('months').value, 10);
+    if (!(months >= 1)) return { error: 'Enter how many months to clear the arrears in.' };
+    const end = addMonths(first, months);
+    let slots = 0;
+    while (dueDate(first, freq, slots) < end) slots++;
+    const step = parseInt($('rounding').value, 10);
+    instalment = Math.ceil(Math.ceil(arrears / slots) / step) * step;
+  } else {
+    instalment = toPence($('amount').value);
+    if (instalment <= 0) return { error: `Enter the amount towards arrears per ${FREQ[freq].word}.` };
+  }
+
+  const count = Math.ceil(arrears / instalment);
+  if (count > 520) return { error: 'That plan would take more than 10 years. Increase the payment.' };
+
+  const rows = [];
+  let balance = arrears;
+  for (let i = 0; i < count; i++) {
+    const pay = Math.min(instalment, balance);
+    balance -= pay;
+    rows.push({ n: i + 1, date: dueDate(first, freq, i), rent, pay, total: rent + pay, balance });
+  }
+  const last = rows[rows.length - 1];
+  return { arrears, rent, instalment, count, rows, clearDate: last.date, finalPay: last.pay, freq };
+}
+
+// ---------- document rendering ----------
+const field = (label, value, span) =>
+  `<div class="d-f"${span ? ` style="grid-column: span ${span}"` : ''}><div class="l">${label}</div><div class="v">${esc(value)}</div></div>`;
+
+function header(kicker, title, sub) {
+  return `<div class="d-head">
+    <div><img src="${LOGO}" alt=""><div class="d-addr">1 Example Street, London AB1 2CD &nbsp;·&nbsp; Tel 020 7946 0100</div></div>
+    <div class="d-title"><div class="k">${kicker}</div><div class="t">${title}</div><div class="s">${sub}</div></div>
+  </div>`;
+}
+const footer = (page, total) =>
+  `<div class="d-foot"><span>Oakridge Housing Ltd &nbsp;|&nbsp; Rent Arrears Payment Plan &nbsp;|&nbsp; v2 October 2026</span><span>Page ${page} of ${total}</span></div>`;
+
+function agreementSheet(p, v, totalPages) {
+  const f = FREQ[p.freq];
+  const finalNote = p.finalPay !== p.instalment
+    ? ` (final payment ${gbp(p.finalPay)} towards arrears)` : '';
+  return `<section class="sheet">
+    ${header('RENT ARREARS', 'Payment Plan', 'Agreement to clear rent arrears')}
+    <div class="d-sec">TENANT</div>
+    <div class="d-fields" style="grid-template-columns: 1fr 1fr 2fr">
+      ${field('Tenant key', v.key)}${field('Date', uk(v.date))}${field('Tenant name(s)', v.names)}
+      ${field('Property address', v.address, 3)}
+    </div>
+
+    <div class="d-sec">AGREEMENT</div>
+    <div class="d-line" style="display:block">I/We acknowledge rent arrears of <span class="hl">${gbp(p.arrears)}</span> on my/our rent account as at <span class="hl">${uk(v.asAt) || '<span class="blank"></span>'}</span>.</div>
+    <div class="d-line" style="display:block">I/We agree to pay <span class="hl">${gbp(p.instalment)}</span> per ${f.word} towards the arrears, in addition to the current rent, until the arrears have been cleared.</div>
+    <div class="d-line"><span>Paid each <b>${f.word}</b></span><span class="hdr">AMOUNT</span></div>
+    <div class="d-line"><span>Net rent*</span><span class="amt">${p.rent ? gbp(p.rent) : '£ <span class="blank"></span>'}</span></div>
+    <div class="d-line"><span>Towards arrears</span><span class="amt">${gbp(p.instalment)}</span></div>
+    <div class="d-line total"><span>Total payable each ${f.word}</span><span class="amt">${p.rent ? gbp(p.rent + p.instalment) : '£ <span class="blank"></span>'}</span></div>
+    <div class="d-fields" style="grid-template-columns: 1fr 1fr 1fr 1fr">
+      ${field('First payment date', uk(v.first))}${field('Number of payments', `${p.count} ${f.per}`)}
+      ${field('Arrears cleared by', uk(p.clearDate))}${field('Review date', uk(v.review))}
+    </div>
+    <div class="d-note">* The net rent may change depending on benefit and/or rent levels.${finalNote ? ` The last payment towards arrears is ${gbp(p.finalPay)}.` : ''}${v.withSchedule ? ' A full payment schedule is attached.' : ''}</div>
+
+    <div class="d-sec">TERMS</div>
+    <ol class="d-terms">
+      <li>I/We will pay the total amount above, in addition to the current rent, until the arrears are cleared.</li>
+      <li>I/We understand that failure to keep to this agreement may result in a Summons/Warrant for Possession being issued to repossess the property I/we currently live in.</li>
+      <li>Nothing in this agreement is intended to alter the legal status of the Association or the defendant(s), except in so far as it sets out the level of payment of arrears of rent.</li>
+    </ol>
+    <div class="d-note">Free debt advice: Citizens Advice, StepChange 0800 138 1111, Shelter 0808 800 4444.</div>
+
+    <div class="d-sec">SIGNATURES</div>
+    <div class="d-sig">
+      ${field('Tenant signature', '')}${field('Second tenant (if joint)', '')}
+      ${field('Interviewing officer', v.officer)}${field('Officer signature', '')}
+      ${field('Witnessed by', v.witness)}${field('Designation', v.designation)}
+    </div>
+    ${footer(1, totalPages)}
+  </section>`;
+}
+
+function scheduleSheets(p, v, startPage, totalPages) {
+  const chunks = chunkRows(p.rows);
+  const f = FREQ[p.freq];
+  return chunks.map((rows, i) => `<section class="sheet">
+    ${header('RENT ARREARS', 'Payment Schedule', esc([v.key, v.names].filter(Boolean).join(' · ')) || 'Attached to payment plan')}
+    ${i === 0 ? `<div class="d-summary">
+      <div><div class="l">Arrears balance</div><div class="v">${gbp(p.arrears)}</div></div>
+      <div><div class="l">Per ${f.word}</div><div class="v">${p.rent ? gbp(p.rent + p.instalment) : gbp(p.instalment)}</div></div>
+      <div><div class="l">Payments</div><div class="v">${p.count} ${f.per}</div></div>
+      <div><div class="l">Cleared by</div><div class="v">${uk(p.clearDate)}</div></div>
+    </div>` : ''}
+    <table class="sched">
+      <thead><tr><th>No.</th><th>Due date</th><th>Net rent</th><th>Towards arrears</th><th>Total due</th><th class="tick">Paid</th><th>Arrears left</th></tr></thead>
+      <tbody>${rows.map(r => `<tr${r.balance === 0 ? ' class="final"' : ''}>
+        <td>${r.n}</td><td>${uk(r.date)}</td><td>${p.rent ? gbp(r.rent) : '–'}</td><td>${gbp(r.pay)}</td>
+        <td>${p.rent ? gbp(r.total) : gbp(r.pay)}</td><td class="tick"><span class="tickbox"></span></td><td>${gbp(r.balance)}</td></tr>`).join('')}
+      </tbody>
+    </table>
+    ${i === chunks.length - 1 ? `<div class="d-note">This schedule assumes every payment is made in full and on time. Any change in rent changes the total due but not the amount towards arrears. Plan to be reviewed on ${uk(v.review) || '<span class="blank"></span>'}.</div>` : ''}
+    ${footer(startPage + i, totalPages)}
+  </section>`);
+}
+
+function chunkRows(rows) {
+  const out = [];
+  const firstSize = 28, nextSize = 36;
+  out.push(rows.slice(0, firstSize));
+  for (let i = firstSize; i < rows.length; i += nextSize) out.push(rows.slice(i, i + nextSize));
+  return out;
+}
+
+function values() {
+  return {
+    key: $('key').value.trim(), names: $('names').value.trim(), address: $('address').value.trim(),
+    date: parse($('date').value), asAt: parse($('asAt').value), first: parse($('first').value), review: parse($('review').value),
+    officer: $('officer').value.trim(), witness: $('witness').value.trim(), designation: $('designation').value.trim(),
+    withSchedule: $('withSchedule').checked,
+  };
+}
+
+// ---------- update ----------
+let plan = null;
+function render() {
+  document.querySelectorAll('.freqWord').forEach(el => el.textContent = FREQ[state.freq].word);
+  plan = calculate();
+  const v = values();
+  const res = $('result');
+  $('pdf').disabled = !!plan.error;
+
+  if (plan.error) {
+    res.className = 'result error';
+    res.textContent = plan.error;
+    $('pages').innerHTML = `<section class="sheet" style="align-items:center;justify-content:center;color:#B4B4B4">The agreement preview appears here.</section>`;
+    fitPreview();
+    return;
+  }
+
+  const f = FREQ[state.freq];
+  const monthly = Math.round(plan.instalment * f.perYear / 12);
+  res.className = 'result';
+  res.innerHTML = `
+    <div class="big">${gbp(plan.instalment)} <small>per ${f.word} towards arrears</small></div>
+    <div class="grid">
+      <div>Total each ${f.word}<b>${plan.rent ? gbp(plan.rent + plan.instalment) : 'add net rent'}</b></div>
+      <div>Payments<b>${plan.count} ${f.per}</b></div>
+      <div>Arrears cleared by<b>${longDate(plan.clearDate)}</b></div>
+      <div>${state.freq === 'monthly' ? 'Final payment' : 'About per month'}<b>${state.freq === 'monthly' ? gbp(plan.finalPay) : gbp(monthly)}</b></div>
+    </div>`;
+
+  const schedPages = v.withSchedule ? chunkRows(plan.rows).length : 0;
+  const total = 1 + schedPages;
+  $('pages').innerHTML = agreementSheet(plan, v, total) + (v.withSchedule ? scheduleSheets(plan, v, 2, total).join('') : '');
+  fitPreview();
+}
+
+function fitPreview() {
+  const pane = document.querySelector('.preview');
+  const sheetPx = 210 * 96 / 25.4;
+  const zoom = Math.min(1, (pane.clientWidth - 56) / sheetPx);
+  $('pages').style.zoom = zoom > 0.3 ? zoom : 0.3;
+}
+
+// ---------- events ----------
+function setDefaults() {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  $('date').value = iso(today);
+  $('asAt').value = iso(today);
+  $('first').value = iso(addDays(today, 7));
+  $('review').value = iso(addMonths(addDays(today, 7), 3));
+  state.reviewEdited = false;
+}
+
+function bindSeg(id, key, after) {
+  $(id).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    state[key] = b.dataset.v;
+    if (after) after();
+    render();
+  });
+}
+bindSeg('freq', 'freq');
+bindSeg('mode', 'mode', () => {
+  $('monthsBox').hidden = state.mode !== 'months';
+  $('amountBox').hidden = state.mode !== 'amount';
+});
+
+$('monthChips').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $('months').value = b.dataset.m;
+  syncChips(); render();
+});
+function syncChips() {
+  $('monthChips').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === $('months').value));
+}
+$('months').addEventListener('input', syncChips);
+
+$('first').addEventListener('change', () => {
+  const first = parse($('first').value);
+  if (first && !state.reviewEdited) $('review').value = iso(addMonths(first, 3));
+});
+$('review').addEventListener('change', () => { state.reviewEdited = true; });
+
+document.querySelector('.panel-body').addEventListener('input', render);
+document.querySelector('.panel-body').addEventListener('change', render);
+window.addEventListener('resize', fitPreview);
+
+$('pdf').addEventListener('click', () => {
+  const v = values();
+  const old = document.title;
+  document.title = ['Payment Plan', v.key, v.names, uk(v.date).replace(/\//g, '-')].filter(Boolean).join(' - ');
+  window.print();
+  document.title = old;
+});
+
+$('reset').addEventListener('click', () => {
+  document.querySelectorAll('.panel-body input:not([type=checkbox]), .panel-body textarea').forEach(el => el.value = '');
+  $('months').value = '12'; $('rounding').value = '100'; $('withSchedule').checked = true;
+  $('arrearsHint').textContent = '';
+  setDefaults(); syncChips(); showListStatus(); render();
+});
+
+// ---------- tenant list (Pyramid DataGrid export, .xlsx) ----------
+// Kept in this browser's local storage so it only needs loading again when there is a newer export.
+const LIST_KEY = 'clearpath.tenantList';
+let tenants = [], listMeta = null, matches = [], active = 0;
+
+async function readXlsx(buf) {
+  const dv = new DataView(buf), td = new TextDecoder();
+  let e = buf.byteLength - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('it is not an .xlsx file');
+  const entries = {};
+  for (let i = 0, p = dv.getUint32(e + 16, true), n = dv.getUint16(e + 10, true); i < n; i++) {
+    const nameLen = dv.getUint16(p + 28, true);
+    entries[td.decode(new Uint8Array(buf, p + 46, nameLen))] =
+      { method: dv.getUint16(p + 10, true), size: dv.getUint32(p + 20, true), at: dv.getUint32(p + 42, true) };
+    p += 46 + nameLen + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+  }
+  const read = async name => {
+    const f = entries[name]; if (!f) return null;
+    const start = f.at + 30 + dv.getUint16(f.at + 26, true) + dv.getUint16(f.at + 28, true);
+    const data = new Uint8Array(buf, start, f.size);
+    if (f.method === 0) return td.decode(data);
+    return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  };
+  const xml = s => new DOMParser().parseFromString(s, 'application/xml');
+  const texts = el => [...el.getElementsByTagName('t')].map(t => t.textContent).join('');
+
+  const shared = [];
+  const ss = await read('xl/sharedStrings.xml');
+  if (ss) for (const si of xml(ss).getElementsByTagName('si')) shared.push(texts(si));
+  const sheet = entries['xl/worksheets/sheet1.xml'] ? 'xl/worksheets/sheet1.xml'
+    : Object.keys(entries).find(k => k.startsWith('xl/worksheets/') && k.endsWith('.xml'));
+  if (!sheet) throw new Error('it has no worksheet');
+
+  const rows = [];
+  for (const row of xml(await read(sheet)).getElementsByTagName('row')) {
+    const out = [];
+    for (const c of row.getElementsByTagName('c')) {
+      const letters = (c.getAttribute('r') || '').replace(/[0-9]/g, '');
+      let col = 0;
+      for (const ch of letters) col = col * 26 + ch.charCodeAt(0) - 64;
+      if (!col) col = out.length + 1;
+      const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0];
+      out[col - 1] = t === 'inlineStr' ? texts(c) : !v ? '' : t === 's' ? shared[+v.textContent] : v.textContent;
+    }
+    rows.push(out);
+  }
+  return rows;
+}
+
+async function readTenantList(file) {
+  const rows = await readXlsx(await file.arrayBuffer());
+  const head = (rows[0] || []).map(h => String(h || '').toLowerCase());
+  const col = word => head.findIndex(h => h.includes(word));
+  const c = { key: col('tenant key'), name: col('tenant name'), address: col('address'), prop: col('property key'), balance: col('balance') };
+  if (c.key < 0 || c.name < 0) throw new Error('it has no Tenant Key and Tenant Name columns');
+  const text = (r, i) => i >= 0 ? String(r[i] ?? '').trim() : '';
+  return rows.slice(1).filter(r => text(r, c.key) && text(r, c.name)).map(r => ({
+    key: text(r, c.key), name: text(r, c.name), address: text(r, c.address), prop: text(r, c.prop),
+    // Pyramid shows arrears as a negative balance and credit as positive.
+    balance: c.balance >= 0 ? parseFloat(text(r, c.balance).replace(/[£,\s]/g, '')) || 0 : null,
+  }));
+}
+
+function showListStatus(message) {
+  $('listStatus').innerHTML = message ? esc(message) + ' <a href="#" data-act="load">Try another file</a>'
+    : tenants.length
+    ? `${tenants.length} tenants from <b>${esc(listMeta.file)}</b>, exported ${uk(new Date(listMeta.exported))} · <a href="#" data-act="load">Update list</a> · <a href="#" data-act="forget">Remove</a>`
+    : 'No tenant list loaded. <a href="#" data-act="load">Load the tenant list (.xlsx)</a> exported from Pyramid to search tenants.';
+  $('find').disabled = !tenants.length;
+}
+
+function loadSavedList() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LIST_KEY));
+    if (saved && Array.isArray(saved.tenants)) { tenants = saved.tenants; listMeta = saved.meta; }
+  } catch (e) { /* no saved list */ }
+  showListStatus();
+}
+
+$('listStatus').addEventListener('click', e => {
+  const a = e.target.closest('a'); if (!a) return;
+  e.preventDefault();
+  if (a.dataset.act === 'load') { $('listFile').click(); return; }
+  tenants = []; listMeta = null;
+  try { localStorage.removeItem(LIST_KEY); } catch (err) { /* ignore */ }
+  showListStatus();
+});
+
+$('listFile').addEventListener('change', async () => {
+  const file = $('listFile').files[0]; if (!file) return;
+  $('listFile').value = '';
+  try {
+    const list = await readTenantList(file);
+    if (!list.length) throw new Error('no tenants were found in it');
+    tenants = list; listMeta = { file: file.name, exported: file.lastModified };
+    try { localStorage.setItem(LIST_KEY, JSON.stringify({ tenants, meta: listMeta })); } catch (err) { /* list still works until the page is closed */ }
+    showListStatus();
+    $('find').focus();
+  } catch (err) {
+    showListStatus(`Couldn't read ${file.name}: ${err.message}.`);
+  }
+});
+
+const balanceText = b => b == null ? '' : b < 0 ? `${gbp(Math.round(-b * 100))} arrears` : b > 0 ? `${gbp(Math.round(b * 100))} credit` : 'Clear';
+
+function drawMatches() {
+  const list = $('findList');
+  list.hidden = !$('find').value.trim();
+  list.innerHTML = matches.length
+    ? matches.map((t, i) => `<button type="button" data-i="${i}" class="${i === active ? 'on' : ''}">
+        <span><b>${esc(t.name)}</b><em>${esc(t.key)}</em><small>${esc(t.address)}</small></span>
+        <span class="bal${t.balance < 0 ? ' arr' : ''}">${balanceText(t.balance)}</span></button>`).join('')
+    : '<div class="none">No matching tenant</div>';
+}
+
+function pick(t) {
+  if (!t) return;
+  $('key').value = t.key; $('names').value = t.name; $('address').value = t.address;
+  if (t.balance != null) {
+    $('arrears').value = t.balance < 0 ? (-t.balance).toFixed(2) : '';
+    $('asAt').value = iso(new Date(listMeta.exported));
+    $('arrearsHint').textContent = t.balance < 0
+      ? `Arrears taken from the tenant list exported ${uk(new Date(listMeta.exported))}. Check against Pyramid if payments have been made since.`
+      : `This tenant isn't in arrears on the tenant list (${balanceText(t.balance).toLowerCase()}).`;
+  }
+  $('find').value = ''; $('findList').hidden = true;
+  render();
+}
+
+$('find').addEventListener('input', () => {
+  const words = $('find').value.trim().toLowerCase().split(/ +/).filter(Boolean);
+  matches = words.length ? tenants.filter(t => {
+    const hay = `${t.key} ${t.name} ${t.address} ${t.prop}`.toLowerCase();
+    return words.every(w => hay.includes(w));
+  }).slice(0, 8) : [];
+  active = 0;
+  drawMatches();
+});
+$('find').addEventListener('keydown', e => {
+  if ($('findList').hidden) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    active = (active + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % Math.max(matches.length, 1);
+    drawMatches();
+  } else if (e.key === 'Enter') { e.preventDefault(); pick(matches[active]); }
+  else if (e.key === 'Escape') $('findList').hidden = true;
+});
+$('findList').addEventListener('mousedown', e => {
+  const b = e.target.closest('button');
+  if (b) { e.preventDefault(); pick(matches[+b.dataset.i]); }
+});
+$('find').addEventListener('blur', () => { $('findList').hidden = true; });
+
+setDefaults();
+loadSavedList();
+render();
+</script>
+</body>
+</html>
